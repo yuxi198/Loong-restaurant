@@ -11,6 +11,16 @@ lands through a pull request; `main` stays releasable.
 
 ## Build, test, run
 
+The repository ships a Maven Wrapper, so a local Maven install is optional. On
+first use the wrapper downloads Maven 3.9.9 into `~/.m2/wrapper`.
+
+```text
+.\mvnw.cmd clean package   # Windows
+./mvnw clean package       # macOS/Linux
+```
+
+If Maven is installed, `mvn` works the same way:
+
 ```text
 mvn clean package        # compile, run the JUnit 4 suite, build the jar
 mvn test                 # tests only

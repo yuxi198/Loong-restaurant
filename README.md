@@ -13,6 +13,10 @@ mvn clean package
 java -jar target/loong-restaurant-1.0.2.jar
 ```
 
+A Maven Wrapper is included, so a local Maven install is optional: use
+`.\mvnw.cmd clean package` on Windows or `./mvnw clean package` elsewhere. The
+wrapper downloads Maven 3.9.9 into `~/.m2/wrapper` on first use.
+
 The package also includes a verified executable:
 
 ```text
