@@ -10,6 +10,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -20,6 +21,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -146,5 +148,30 @@ public class MenuDaoTest {
         int orderId = restored.createOrder(1).id();
         restored.addItem(orderId, 7, 1, "");
         assertEquals(0, new BigDecimal("24.00").compareTo(restored.order(orderId).total()));
+    }
+
+    @Test
+    public void duplicateDishIdIsRejectedByThePrimaryKey() throws Exception {
+        menu.insert(new MenuItem(1, "Kung Pao Chicken", "Main", new BigDecimal("32.00"), true));
+
+        assertThrows("the primary key must reject a second row with the same ID",
+                IOException.class,
+                () -> menu.insert(new MenuItem(1, "Copy", "Main", new BigDecimal("1.00"), true)));
+
+        assertEquals("the rejected row must not be stored", 1, menu.findAll().size());
+        assertEquals("the original dish must survive unchanged",
+                "Kung Pao Chicken", menu.findById(1).orElseThrow().name());
+    }
+
+    @Test
+    public void updatingADishThatDoesNotExistReportsAFailure() throws Exception {
+        menu.seedIfEmpty(SampleMenu.dishes());
+
+        assertThrows("a price change must not be silently ignored",
+                IOException.class, () -> menu.updatePrice(99, new BigDecimal("10.00")));
+        assertThrows("an availability change must not be silently ignored",
+                IOException.class, () -> menu.updateAvailability(99, false));
+
+        assertEquals("a failed update must not invent a row", 6, menu.findAll().size());
     }
 }

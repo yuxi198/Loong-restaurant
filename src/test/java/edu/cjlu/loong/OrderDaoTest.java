@@ -164,6 +164,13 @@ public class OrderDaoTest {
         assertTrue("the sequence must hand out increasing values", second == first + 1);
     }
 
+    @Test
+    public void unknownOrderComesBackAsEmptyInsteadOfBeingInvented() throws Exception {
+        assertTrue("an unknown order must not be fabricated", orders.findById(404).isEmpty());
+        assertTrue("an empty kitchen queue must be an empty list", orders.findByStatuses(
+                List.of(OrderStatus.PENDING, OrderStatus.PREPARING)).isEmpty());
+    }
+
     // ------------------------------------------------------------- helpers
 
     /** A draft is always created before it is submitted, otherwise the domain rejects the order. */
