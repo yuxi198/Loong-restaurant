@@ -6,7 +6,7 @@ import edu.cjlu.loong.persistence.DerbyMenuDao;
 import edu.cjlu.loong.persistence.DerbyOrderDao;
 import edu.cjlu.loong.service.RestaurantService;
 import edu.cjlu.loong.ui.*;
-import edu.cjlu.loong.ui.swing.MenuAdminFrame;
+import edu.cjlu.loong.ui.swing.MainFrame;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -72,7 +72,7 @@ public final class App {
         }
         try {
             RestaurantService service = build();
-            SwingUtilities.invokeLater(() -> new MenuAdminFrame(service).setVisible(true));
+            SwingUtilities.invokeLater(() -> new MainFrame(service).setVisible(true));
         } catch (IOException | SQLException e) {
             System.err.println("GUI startup failed: " + e.getMessage());
             System.exit(1);
