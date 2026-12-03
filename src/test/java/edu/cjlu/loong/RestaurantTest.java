@@ -125,4 +125,29 @@ public class RestaurantTest {
         assertTrue(output.contains("=== MENU AND ADMINISTRATION WORKSPACE ==="));
         assertTrue(output.contains("=== WAITER WORKSPACE ===")); assertTrue(output.contains("=== KITCHEN WORKSPACE ==="));
     }
+    @Test public void dishPriceMustBePositiveWithAtMostTwoDecimals() {
+        assertThrows("a zero price is not a menu item", IllegalArgumentException.class,
+                () -> service.addDish("Free Water", "Drink", BigDecimal.ZERO));
+        assertThrows("a negative price is not a menu item", IllegalArgumentException.class,
+                () -> service.addDish("Refund", "Drink", new BigDecimal("-1.00")));
+        assertThrows("three decimals cannot be stored in DECIMAL(10,2)", IllegalArgumentException.class,
+                () -> service.addDish("Precise", "Drink", new BigDecimal("1.005")));
+        assertEquals("a rejected dish must not reach the menu", 6, service.menu().size());
+    }
+    @Test public void quantityEdgesAreAcceptedAtOneAndNinetyNine() throws Exception {
+        int id = service.createOrder(1).id();
+        service.addItem(id, 1, 1, "");
+        service.addItem(id, 4, 99, "");
+        assertEquals("1 and 99 are the inclusive bounds", new BigDecimal("329.00"), service.order(id).total());
+        assertThrows(IllegalArgumentException.class, () -> service.addItem(id, 1, 0, ""));
+        assertThrows(IllegalArgumentException.class, () -> service.addItem(id, 1, 100, ""));
+        assertEquals("a rejected line must not be added", 2, service.order(id).items().size());
+    }
+    @Test public void unknownIdsAreRejectedWithoutSideEffects() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> service.order(999));
+        assertThrows(IllegalArgumentException.class, () -> service.addItem(999, 1, 1, ""));
+        assertThrows(IllegalArgumentException.class, () -> service.changePrice(999, new BigDecimal("1.00")));
+        assertTrue("no order must have been created", service.orders().isEmpty());
+        assertEquals("the menu must be unchanged", 6, service.menu().size());
+    }
 }
