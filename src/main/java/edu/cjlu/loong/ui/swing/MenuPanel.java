@@ -6,14 +6,10 @@ import edu.cjlu.loong.service.RestaurantService;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.awt.*;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.function.Consumer;
 
 /**
  * Menu administration screen: lists every dish and lets the staff add a dish, change a price or
@@ -75,7 +71,7 @@ public final class MenuPanel extends JPanel {
 
     private void reload() {
         status.setText("Loading...");
-        background(service::menu, this::showMenu);
+        SwingTasks.run(this, service::menu, this::showMenu);
     }
 
     private void showMenu(List<MenuItem> menu) {
@@ -112,13 +108,13 @@ public final class MenuPanel extends JPanel {
         try {
             value = new BigDecimal(price.getText().trim());
         } catch (NumberFormatException e) {
-            showError(new IllegalArgumentException("Price must be a number such as 24.00."));
+            SwingTasks.showError(this, new IllegalArgumentException("Price must be a number such as 24.00."));
             return;
         }
 
         String dishName = name.getText();
         String dishCategory = category.getText();
-        background(() -> {
+        SwingTasks.run(this, () -> {
             service.addDish(dishName, dishCategory, value);
             return service.menu();
         }, this::showMenu);
@@ -138,11 +134,11 @@ public final class MenuPanel extends JPanel {
         try {
             value = new BigDecimal(input.trim());
         } catch (NumberFormatException e) {
-            showError(new IllegalArgumentException("Price must be a number such as 24.00."));
+            SwingTasks.showError(this, new IllegalArgumentException("Price must be a number such as 24.00."));
             return;
         }
         int id = selected.id();
-        background(() -> {
+        SwingTasks.run(this, () -> {
             service.changePrice(id, value);
             return service.menu();
         }, this::showMenu);
@@ -155,7 +151,7 @@ public final class MenuPanel extends JPanel {
         }
         int id = selected.id();
         boolean available = !selected.available();
-        background(() -> {
+        SwingTasks.run(this, () -> {
             service.setAvailability(id, available);
             return service.menu();
         }, this::showMenu);
@@ -189,37 +185,6 @@ public final class MenuPanel extends JPanel {
         for (int column = 0; column < widths.length && column < table.getColumnModel().getColumnCount(); column++) {
             table.getColumnModel().getColumn(column).setPreferredWidth(widths[column]);
         }
-    }
-
-    /** Runs storage work off the event thread and applies the result back on it. */
-    private <T> void background(Callable<T> work, Consumer<T> onSuccess) {
-        new SwingWorker<T, Void>() {
-            @Override
-            protected T doInBackground() throws Exception {
-                return work.call();
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    onSuccess.accept(get());
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } catch (ExecutionException e) {
-                    showError(e.getCause());
-                }
-            }
-        }.execute();
-    }
-
-    private void showError(Throwable failure) {
-        Throwable cause = failure instanceof ExecutionException && failure.getCause() != null
-                ? failure.getCause() : failure;
-        String message = cause instanceof UncheckedIOException && cause.getCause() != null
-                ? cause.getCause().getMessage() : cause.getMessage();
-        status.setText("Action failed");
-        JOptionPane.showMessageDialog(this, message, "Cannot complete the action",
-                JOptionPane.ERROR_MESSAGE);
     }
 
     /** Read-only table model; formatting lives here so the view never touches domain types. */
