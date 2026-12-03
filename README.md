@@ -31,7 +31,7 @@ downloads Maven 3.9.9 into `~/.m2/wrapper`.
 
 | Workspace | Actions |
 |---|---|
-| Menu | list dishes, add a dish, change a price, mark a dish sold out / available |
+| Menu | list dishes, add a dish, change a price, mark a dish sold out / available, delete a dish that no order uses |
 | Ordering | pick a table, add / edit / remove order lines, submit to the kitchen, mark served, check out |
 | Kitchen | queue ordered by submission time, start preparing, mark ready |
 | History | paid orders filtered by table and date window, with the total |

@@ -192,6 +192,19 @@ public class OrderDaoTest {
                 orders.findPaid(2, NOON.plusDays(2), null).isEmpty());
     }
 
+    @Test
+    public void aDishUsedByAnOrderCannotBeDeleted() throws Exception {
+        orders.insert(draftWithLines(30, 1, line(1, "Kung Pao Chicken", "32.00", 1)));
+
+        IOException failure = assertThrows(IOException.class, () -> menu.delete(1));
+
+        assertTrue("the message must tell the user what to do instead",
+                failure.getMessage().contains("sold out"));
+        assertTrue("the dish must survive so the bill stays readable", menu.findById(1).isPresent());
+        assertEquals("the bill still quotes its dish name", "Kung Pao Chicken",
+                orders.findById(30).orElseThrow().items().get(0).dishName());
+    }
+
     // ------------------------------------------------------------- helpers
 
     /** A draft is always created before it is submitted, otherwise the domain rejects the order. */

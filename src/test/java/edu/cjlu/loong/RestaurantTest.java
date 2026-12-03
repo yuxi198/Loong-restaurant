@@ -59,6 +59,12 @@ public class RestaurantTest {
         RestaurantService isolated = new RestaurantService(new InMemoryMenuDao(SampleMenu.dishes()), failure, CLOCK);
         assertThrows(IOException.class, () -> isolated.createOrder(1)); assertTrue(isolated.orders().isEmpty());
     }
+    @Test public void deletingADishRemovesItFromTheMenu() throws Exception {
+        service.deleteDish(6);
+        assertEquals(5, service.menu().size());
+        assertFalse(service.menu().stream().anyMatch(dish -> dish.id() == 6));
+        assertThrows(IllegalArgumentException.class, () -> service.deleteDish(999));
+    }
     @Test public void returnedCollectionsCannotBeMutated() throws Exception { int id = populatedOrder(1); assertThrows(UnsupportedOperationException.class, () -> service.menu().clear()); assertThrows(UnsupportedOperationException.class, () -> service.order(id).items().clear()); }
     @Test public void consoleHandlesMalformedInputBackAndEndOfInput() {
         StringWriter out = new StringWriter(); App.createUi(service, new StringReader("2\n1\nabc\nb\n"), out).run();

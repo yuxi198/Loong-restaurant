@@ -60,6 +60,10 @@ public final class RestaurantService {
         menuService.setAvailability(id, available);
     }
 
+    public void deleteDish(int id) throws IOException {
+        menuService.deleteDish(id);
+    }
+
     public Order createOrder(int table) throws IOException { return orderService.createOrder(table); }
 
     public void addItem(int orderId, int dishId, int quantity, String note) throws IOException { orderService.addItem(orderId, dishId, quantity, note); }

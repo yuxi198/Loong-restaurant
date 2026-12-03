@@ -51,6 +51,14 @@ public final class MenuService implements MenuAdministration {
         menu.updateAvailability(id, updated.available());
     }
 
+    @Override
+    public void deleteDish(int id) throws IOException {
+        // Existence is checked first, so a missing dish is a rule violation rather than a storage
+        // failure. A dish still quoted by an order is rejected by the DAO with a clear message.
+        dish(id);
+        menu.delete(id);
+    }
+
     private MenuItem dish(int id) {
         return menu().stream()
                 .filter(item -> item.id() == id)
