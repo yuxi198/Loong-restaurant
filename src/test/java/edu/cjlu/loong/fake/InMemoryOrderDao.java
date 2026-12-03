@@ -52,6 +52,18 @@ public class InMemoryOrderDao implements OrderDao {
     }
 
     @Override
+    public List<Order> findPaid(Integer tableNumber, LocalDateTime from, LocalDateTime to) {
+        return orders.values().stream()
+                .filter(order -> order.status() == OrderStatus.PAID)
+                .filter(order -> tableNumber == null || order.tableNumber() == tableNumber)
+                .filter(order -> from == null || !order.submittedAt().isBefore(from))
+                .filter(order -> to == null || order.submittedAt().isBefore(to))
+                .sorted(Comparator.comparing(Order::submittedAt).reversed()
+                        .thenComparing(Comparator.comparingInt(Order::id).reversed()))
+                .toList();
+    }
+
+    @Override
     public Optional<Integer> findActiveOrderIdAtTable(int tableNumber) {
         return orders.values().stream()
                 .filter(order -> order.tableNumber() == tableNumber && order.active())

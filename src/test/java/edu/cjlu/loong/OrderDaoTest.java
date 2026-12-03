@@ -171,6 +171,27 @@ public class OrderDaoTest {
                 List.of(OrderStatus.PENDING, OrderStatus.PREPARING)).isEmpty());
     }
 
+    @Test
+    public void paidOrdersCanBeFilteredByTableAndSubmissionWindow() throws Exception {
+        orders.insert(draftWithLines(20, 1, line(1, "Kung Pao Chicken", "32.00", 1)));
+        orders.insert(draftWithLines(21, 2, line(1, "Kung Pao Chicken", "32.00", 2)));
+        orders.insert(draftWithLines(22, 1, line(2, "Steamed Rice", "3.00", 5)));
+        orders.updateStatus(20, OrderStatus.PAID, NOON);
+        orders.updateStatus(21, OrderStatus.PAID, NOON.plusDays(1));
+        orders.updateStatus(22, OrderStatus.PENDING, NOON);
+
+        assertEquals("unpaid orders never enter the history",
+                List.of(21, 20), ids(orders.findPaid(null, null, null)));
+        assertEquals("filtering by table keeps only that table",
+                List.of(20), ids(orders.findPaid(1, null, null)));
+        assertEquals("the lower bound is inclusive",
+                List.of(21), ids(orders.findPaid(null, NOON.plusDays(1), null)));
+        assertEquals("the upper bound is exclusive, so a day does not overlap the next",
+                List.of(20), ids(orders.findPaid(null, NOON, NOON.plusDays(1))));
+        assertTrue("a window with no paid order is empty",
+                orders.findPaid(2, NOON.plusDays(2), null).isEmpty());
+    }
+
     // ------------------------------------------------------------- helpers
 
     /** A draft is always created before it is submitted, otherwise the domain rejects the order. */
@@ -180,5 +201,9 @@ public class OrderDaoTest {
 
     private static OrderItem line(int dishId, String name, String price, int quantity) {
         return new OrderItem(dishId, name, new BigDecimal(price), quantity, null);
+    }
+
+    private static List<Integer> ids(List<Order> orders) {
+        return orders.stream().map(Order::id).toList();
     }
 }

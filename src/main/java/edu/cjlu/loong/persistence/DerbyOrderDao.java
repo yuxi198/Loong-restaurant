@@ -85,6 +85,43 @@ public final class DerbyOrderDao implements OrderDao {
                     "Cannot read orders with status " + status + "."));
         }
         headers.sort(Header.ORDERING);
+        return toOrders(headers);
+    }
+
+    @Override
+    public List<Order> findPaid(Integer tableNumber, LocalDateTime from, LocalDateTime to)
+            throws IOException {
+        // Only the shape of the statement varies, never the user's data: every value stays bound.
+        StringBuilder sql = new StringBuilder(
+                "SELECT " + ORDER_COLUMNS + " FROM ORDERS WHERE STATUS = ?");
+        if (tableNumber != null) {
+            sql.append(" AND TABLE_NO = ?");
+        }
+        if (from != null) {
+            sql.append(" AND SUBMITTED_AT >= ?");
+        }
+        if (to != null) {
+            sql.append(" AND SUBMITTED_AT < ?");
+        }
+        sql.append(" ORDER BY SUBMITTED_AT DESC, ORDER_ID DESC");
+
+        List<Header> headers = readHeaders(sql.toString(), statement -> {
+            int index = 1;
+            statement.setString(index++, OrderStatus.PAID.name());
+            if (tableNumber != null) {
+                statement.setInt(index++, tableNumber);
+            }
+            if (from != null) {
+                statement.setTimestamp(index++, Timestamp.valueOf(from));
+            }
+            if (to != null) {
+                statement.setTimestamp(index, Timestamp.valueOf(to));
+            }
+        }, "Cannot read the paid orders.");
+        return toOrders(headers);
+    }
+
+    private List<Order> toOrders(List<Header> headers) throws IOException {
         List<Order> orders = new ArrayList<>(headers.size());
         for (Header header : headers) {
             orders.add(toOrder(header));
@@ -93,8 +130,7 @@ public final class DerbyOrderDao implements OrderDao {
     }
 
     @Override
-    public Optional<Integer> findActiveOrderIdAtTable(int tableNumber) throws IOException {
-        try (PreparedStatement statement = connection.prepareStatement(SELECT_ACTIVE_AT_TABLE)) {
+    public Optional<Integer> findActiveOrderIdAtTable(int tableNumber) throws IOException {        try (PreparedStatement statement = connection.prepareStatement(SELECT_ACTIVE_AT_TABLE)) {
             statement.setInt(1, tableNumber);
             statement.setString(2, OrderStatus.PAID.name());
             try (ResultSet rows = statement.executeQuery()) {

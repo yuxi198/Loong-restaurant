@@ -33,6 +33,14 @@ public interface OrderDao {
     /** Orders in any of the given states, oldest submission first; used for the kitchen queue. */
     List<Order> findByStatuses(Collection<OrderStatus> statuses) throws IOException;
 
+    /**
+     * Settled orders, newest submission first.
+     *
+     * <p>A null argument means "no restriction". {@code from} is inclusive and {@code to} is
+     * exclusive, so consecutive days do not overlap.
+     */
+    List<Order> findPaid(Integer tableNumber, LocalDateTime from, LocalDateTime to) throws IOException;
+
     /** ID of the unfinished order at a table, if the table is occupied. */
     Optional<Integer> findActiveOrderIdAtTable(int tableNumber) throws IOException;
 
