@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -91,6 +92,14 @@ public class DatabaseTest {
                     0, new BigDecimal("24.00").compareTo(result.getBigDecimal(2)));
             assertTrue("BOOLEAN must survive the round trip", result.getBoolean(3));
         }
+    }
+
+    @Test
+    public void secondOpenIsRejectedWhileTheFirstIsStillOpen() throws Exception {
+        Database.open(url());
+
+        assertThrows("one process must not open a second database on top of the first",
+                IllegalStateException.class, () -> Database.open(url()));
     }
 
     // ------------------------------------------------------------- helpers

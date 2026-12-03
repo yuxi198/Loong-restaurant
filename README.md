@@ -1,61 +1,123 @@
-# Welcome to Loong Restaurant
+# Loong Restaurant — Project 2
 
-Assignment 1 Java CUI for Restaurant Ordering & Kitchen Workflow.
+A Java desktop application for restaurant ordering and kitchen workflow, backed by
+Apache Derby in embedded mode. It extends the Assignment 1 console application
+with a Swing interface, a database, design patterns and an automated test suite.
+
+## Prerequisites
+
+- JDK 17 or newer (built and tested with Temurin 21 and 25; the bytecode target is 17).
+- Maven 3.9 or newer is optional — the Maven Wrapper is included.
+
+Nothing else is required: no database server, no accounts, no configuration file.
 
 ## Build and run
 
-Prerequisites: JDK 17 or newer and Maven 3.9 or newer. Maven downloads build and test dependencies on the first build. There are no application runtime dependencies, accounts, database servers, configuration files or credentials to prepare.
-
-From this directory:
-
 ```text
-mvn clean package
-java -jar target/loong-restaurant-1.0.2.jar
+mvn clean package            # or: .\mvnw.cmd clean package   (Windows)
+                             #     ./mvnw clean package       (macOS/Linux)
+
+java -jar target/loong-restaurant-2.0.0.jar --gui   # Swing interface
+java -jar target/loong-restaurant-2.0.0.jar         # console interface
 ```
 
-The package also includes a verified executable:
+`run.cmd` on Windows builds the jar when it is missing and starts the Swing
+interface; extra arguments are passed through (`run.cmd --help`).
+
+The first `mvn`/`mvnw` run downloads build and test dependencies, and the wrapper
+downloads Maven 3.9.9 into `~/.m2/wrapper`.
+
+## What the application does
+
+| Workspace | Actions |
+|---|---|
+| Menu | list dishes, add a dish, change a price, mark a dish sold out / available |
+| Ordering | pick a table, add / edit / remove order lines, submit to the kitchen, mark served, check out |
+| Kitchen | queue ordered by submission time, start preparing, mark ready |
+| History | paid orders filtered by table and date window, with the total |
+
+Workflow: `DRAFT -> PENDING -> PREPARING -> READY -> SERVED -> PAID`.
+Only drafts can be edited. One unfinished order per table; a paid table is free
+again. Quantity is 1–99 per line, tables are 1–20, prices are CNY with at most
+two decimals. A line keeps the name and price that were agreed when it was added,
+so later menu changes never rewrite an existing bill.
+
+## Data and reset
+
+- The menu and the orders live in `data/loongdb`, an embedded Derby directory
+  created automatically on first launch.
+- The first launch seeds six sample dishes; later launches keep whatever is stored.
+- **Reset:** close the application, delete `data/loongdb`, start again. The next
+  launch recreates the schema and the sample menu.
+- `data/derby.log` is the engine log; `data/loongdb/db.lck` only exists while a
+  process has the database open. Closing the window shuts the engine down and
+  releases the lock.
+- Run **one** process per database: embedded Derby does not allow two JVMs to
+  open the same directory.
+- `data/` is ignored by git, so a clean checkout contains no database.
+
+## Architecture
 
 ```text
-java -jar dist/loong-restaurant-1.0.2.jar
+ui.swing        MainFrame, MenuPanel, OrderPanel, KitchenPanel, HistoryPanel
+   |            Swing only: layout, event handling, error dialogs
+service         MenuService, OrderService, RestaurantService, ports
+   |            business rules, workflow, transactions, observer notifications
+persistence     MenuDao / DerbyMenuDao, OrderDao / DerbyOrderDao, Database
+   |            SQL, schema, connection and engine lifecycle
+                Apache Derby embedded (data/loongdb)
 ```
 
-On Windows, `run.cmd` uses JAVA_HOME if set, otherwise `java` on PATH. Run it from a terminal so error messages remain visible. To rebuild and test, use `mvn clean package`; to test alone, use `mvn test`.
+| Pattern | Classes | Why it is used here |
+|---|---|---|
+| DAO | `MenuDao`, `OrderDao` with their `Derby*` implementations | all SQL lives in one layer; services and screens never see JDBC |
+| Singleton | `Database` | embedded Derby allows one engine per process, so one shared connection is a real constraint, not decoration |
+| Observer | `OrderEvents`, `OrderListener`, subscribed by `KitchenPanel` and `HistoryPanel` | the kitchen board refreshes when an order is stored, instead of polling the database on a timer |
+| Facade / ports | `RestaurantService`, `MenuCatalog`, `WaiterOperations`, `KitchenOperations`, `OrderHistory` | each screen receives only the operations it needs, so the kitchen cannot edit a bill |
+| MVC-style layering | `MainFrame` + panels / services / DAOs | the view holds no business rules; status-to-action mapping is isolated in `OrderActions` and `KitchenActions` |
 
-## Operation
+Storage failures surface as `IOException` for writes and `UncheckedIOException`
+for reads; the screens catch both and show the message instead of a stack trace.
 
-1. Main menu 1: view menu; add dishes, update prices, set availability.
-2. Main menu 2: create an order, add/edit/remove draft items, submit, serve and check out.
-3. Main menu 3: inspect the kitchen queue, start preparation and mark an order ready.
-4. Main menu 4: view all orders, including paid order history.
-
-Creating an order first displays free tables. Occupied or invalid table numbers can be corrected immediately; when all tables are occupied the action returns to the waiter workspace. Kitchen actions list only eligible order IDs: PENDING for starting preparation, PREPARING for marking ready. Adding a dish uses a numbered category list: 1 Main, 2 Side, 3 Drink, plus any other categories already present in saved data. Invalid category choices retain the entered dish name. These selection prompts support 0 or b to cancel.
-
-The system has no login. These workspaces represent staff responsibilities and are not security boundaries. Operations stay in the current workspace, whose name is displayed above its menu. At a workspace menu, enter `0` or `b` to return to the main menu. During an action, `b` cancels that action and returns to the current workspace; `q` exits from any prompt. These reserved commands cannot be used alone as a dish name or note. Invalid input does not apply the attempted operation. Table, category and kitchen order selection retry at the same prompt; other failures return to the current workspace menu. Previously completed changes are preserved.
-
-Workflow: `DRAFT -> PENDING -> PREPARING -> READY -> SERVED -> PAID`. Only drafts can be edited. Submission requires at least one line. One unfinished order per table; paid tables may be reused. Quantity is 1-99 per line; tables are 1-20. Price must be positive with at most two decimal places, at most CNY 100000.00. Maximum 100 item lines/order, 1000 menu dishes and 10000 retained orders.
-
-All prices are CNY, tax-inclusive for this simulation; no separate tax, discount, refund or split-payment calculation. Payment confirmation records a staff action; the program does not process bank payments. Prices are captured when a line is added. Subsequent price changes affect newly added lines only. Editing a quantity retains that line's price.
-
-## Persistence
-
-First run creates six sample dishes and `data/restaurant.properties`, relative to the current working directory. All successful changes save automatically. Restart restores the menu, orders, status and next ID.
+## Tests
 
 ```text
-java -jar dist/loong-restaurant-1.0.2.jar --data demo/restaurant.properties
+mvn test
 ```
 
-Use a fresh path for a clean demo. To keep real data, copy the data file before a demo. Corrupt or unsupported data causes startup to stop without resetting it; restore a backup or choose a new path. A failed save leaves the in-memory state unchanged. Temporary-file replacement is atomic when the filesystem supports it; the fallback replacement is not guaranteed crash-atomic. No OS-level durability/fsync guarantee is claimed.
+69 JUnit 4 tests, all passing:
 
-Run only one process per data file. Multi-user access and concurrency control are outside Assignment 1. There is no draft cancellation, item-level cooking status, GUI, database, customer login or network service. The original broad cancellation idea is not included in the current FR-1 to FR-8 scope.
+| Test class | Tests | Focus |
+|---|---|---|
+| `RestaurantTest` | 28 | business rules and the console journey |
+| `MenuDaoTest` | 9 | menu SQL against a real embedded database |
+| `OrderDaoTest` | 9 | order aggregate SQL, transactions, foreign keys, history query |
+| `DatabaseTest` | 5 | schema creation, restart, lock release, single instance |
+| `OrderActionsTest` | 5 | actions offered for each order status |
+| `KitchenActionsTest` | 4 | actions offered for each kitchen status |
+| `OrderEventsTest` | 4 | observer notifications |
+| `SolidDesignTest` | 5 | port isolation and failure behaviour |
 
-## Structure and verification
+## Project layout
 
-`App` registers `Workspace` implementations and injects client ports. `ConsoleUi` handles navigation; `MenuWorkspace`, `WaiterWorkspace` and `KitchenWorkspace` handle their own interactions. `ConsoleSession` reads input and `RestaurantView` formats values. The waiter receives a read-only `MenuCatalog`; the kitchen receives only `KitchenOperations`.
+```text
+src/main/java/edu/cjlu/loong/
+  App.java                  composition root: builds the database, DAOs and services
+  model/                    immutable domain records (MenuItem, Order, OrderItem, ...)
+  persistence/              Database, schema initialiser and the JDBC DAOs
+  service/                  business rules, ports, observer notifications
+  ui/                       console workspace (Assignment 1) and ui/swing (this project)
+src/main/resources/sql/     schema.sql, executed once on first launch
+docs/                       development notes, team plan, per-round handover records
+```
 
-`MenuService` and `OrderService` use one shared `StateStore`. `RepositoryStateStore` saves via `RestaurantRepository` before publishing changes. `RestaurantService` is a delegation-only compatibility facade and service assembly. `AbstractFileRepository` supplies file algorithms; its concrete subclass supplies the Properties codec. Immutable records retain domain validation and item price snapshots. New workspaces implement `Workspace` and are registered in `App.createUi`, without editing the router. Workflow rules are intentionally explicit, not a generic plugin system.
+The console interface is still available and shares the same services and
+database; the Swing interface is the assessed one.
 
-Version 1.0.2 follows the supplied SOLID lecture. See `../SOLID检查与改进说明.md` and class diagrams 03, 04 and 05 for the assessment, design tradeoffs and evidence. Existing `loong-1` files remain compatible.
+## Documentation
 
-JUnit 4 tests cover the full workflow, invalid inputs and transitions, exact monetary totals, snapshots, persistence, corrupt data, save failure and the CUI journey. See `../verification/` for the actual results. Tested with OpenJDK 21.0.9 and Maven 3.9.9, compiling to Java 17 bytecode. Compatibility with a separate JDK 17 runtime was not independently executed.
-
-The 1.0.2 clean build passed 38 tests: 27 existing regressions, 6 repository contract cases and 5 design checks. Executable checks also covered restart, corrupt data protection and loading a 1.0.1 data copy.
+- `docs/development.md` — build, branch and commit conventions.
+- `docs/team-plan.md` — how the work was split between the two members.
+- `docs/rounds/R2.md` … `R8.md` — per-round handover notes.
+- `docs/report/` — material prepared for the Assignment 2 report (UI revision
+  records, design-pattern table, commit list, submission checklist).
