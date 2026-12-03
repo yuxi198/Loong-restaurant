@@ -70,6 +70,7 @@ public final class App {
         } catch (Exception ignored) {
             // The platform look and feel is a cosmetic choice; the window still works without it.
         }
+        MainFrame.installErrorHandler();
         try {
             RestaurantService service = build();
             SwingUtilities.invokeLater(() -> new MainFrame(service).setVisible(true));

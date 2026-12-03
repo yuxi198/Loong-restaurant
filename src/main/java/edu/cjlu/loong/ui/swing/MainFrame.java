@@ -62,6 +62,14 @@ public final class MainFrame extends JFrame {
         });
     }
 
+    /**
+     * Routes any uncaught exception, including one thrown on the event dispatch thread, to the same
+     * dialog the screens use. Without it such a failure would only reach the console.
+     */
+    public static void installErrorHandler() {
+        Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> SwingTasks.showError(null, failure));
+    }
+
     private JComponent toolbar() {
         JToolBar bar = new JToolBar();
         bar.setFloatable(false);

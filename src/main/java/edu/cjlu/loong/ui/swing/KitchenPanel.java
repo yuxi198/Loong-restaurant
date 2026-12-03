@@ -2,7 +2,6 @@ package edu.cjlu.loong.ui.swing;
 
 import edu.cjlu.loong.model.Order;
 import edu.cjlu.loong.model.OrderItem;
-import edu.cjlu.loong.model.OrderStatus;
 import edu.cjlu.loong.service.OrderListener;
 import edu.cjlu.loong.service.RestaurantService;
 
@@ -131,8 +130,11 @@ public final class KitchenPanel extends JPanel implements OrderListener {
 
     private void render() {
         Order selected = selectedOrder();
-        startButton.setEnabled(selected != null && selected.status() == OrderStatus.PENDING);
-        readyButton.setEnabled(selected != null && selected.status() == OrderStatus.PREPARING);
+        KitchenActions actions = selected == null
+                ? KitchenActions.NONE
+                : KitchenActions.forStatus(selected.status());
+        startButton.setEnabled(actions.canStartPreparing());
+        readyButton.setEnabled(actions.canMarkReady());
         hintLabel.setText(queue.isEmpty()
                 ? "No orders waiting."
                 : queue.size() + " order(s) in the kitchen.");
