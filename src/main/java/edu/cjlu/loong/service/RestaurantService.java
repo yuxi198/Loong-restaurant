@@ -36,6 +36,9 @@ public final class RestaurantService {
 
     public KitchenOperations kitchen() { return orderService; }
 
+    /** Registration port for screens that must refresh when an order changes, instead of polling. */
+    public OrderEvents orderEvents() { return orderService; }
+
     public List<MenuItem> menu() { return menuService.menu(); }
 
     public List<Order> orders() { return orderService.orders(); }

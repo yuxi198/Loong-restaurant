@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -25,16 +26,28 @@ import java.util.stream.IntStream;
  * so a storage failure surfaces as {@link UncheckedIOException} for the caller's error dialog;
  * the write methods report {@link IOException} directly.
  */
-public final class OrderService implements WaiterOperations, KitchenOperations {
+public final class OrderService implements WaiterOperations, KitchenOperations, OrderEvents {
 
     private final OrderDao orderDao;
     private final MenuCatalog menuCatalog;
     private final Clock clock;
+    /** Screens that want to know when an order changed; copy-on-write because listeners come and go. */
+    private final List<OrderListener> listeners = new CopyOnWriteArrayList<>();
 
     public OrderService(OrderDao orderDao, MenuCatalog menuCatalog, Clock clock) {
         this.orderDao = Objects.requireNonNull(orderDao, "orderDao");
         this.menuCatalog = Objects.requireNonNull(menuCatalog, "menuCatalog");
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    @Override
+    public void addListener(OrderListener listener) {
+        listeners.add(Objects.requireNonNull(listener, "listener"));
+    }
+
+    @Override
+    public void removeListener(OrderListener listener) {
+        listeners.remove(listener);
     }
 
     @Override
@@ -69,6 +82,7 @@ public final class OrderService implements WaiterOperations, KitchenOperations {
         }
         Order draft = Order.draft(orderDao.nextId(), table, LocalDateTime.now(clock));
         orderDao.insert(draft);
+        notifyChanged(draft.id());
         return draft;
     }
 
@@ -81,6 +95,7 @@ public final class OrderService implements WaiterOperations, KitchenOperations {
         Order order = require(orderId);
         Order updated = order.add(new OrderItem(dish.id(), dish.name(), dish.price(), quantity, note));
         orderDao.replaceLines(orderId, updated.items());
+        notifyChanged(orderId);
     }
 
     @Override
@@ -93,6 +108,7 @@ public final class OrderService implements WaiterOperations, KitchenOperations {
         items.set(index, new OrderItem(existing.dishId(), existing.dishName(), existing.unitPrice(),
                 quantity, note));
         orderDao.replaceLines(id, order.withItems(items).items());
+        notifyChanged(id);
     }
 
     @Override
@@ -101,6 +117,7 @@ public final class OrderService implements WaiterOperations, KitchenOperations {
         List<OrderItem> items = new ArrayList<>(order.items());
         items.remove(lineIndex(order, line));
         orderDao.replaceLines(id, order.withItems(items).items());
+        notifyChanged(id);
     }
 
     @Override
@@ -143,6 +160,14 @@ public final class OrderService implements WaiterOperations, KitchenOperations {
     private void advance(int id, OrderStatus target) throws IOException {
         Order next = require(id).advance(target, LocalDateTime.now(clock));
         orderDao.updateStatus(id, next.status(), next.submittedAt());
+        notifyChanged(id);
+    }
+
+    /** Tells every registered screen that the order changed. Listeners run on the caller's thread. */
+    private void notifyChanged(int orderId) {
+        for (OrderListener listener : listeners) {
+            listener.orderChanged(orderId);
+        }
     }
 
     private Order require(int id) throws IOException {
