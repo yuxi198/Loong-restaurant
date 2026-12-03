@@ -26,6 +26,7 @@ public final class MenuPanel extends JPanel {
     private final JLabel status = new JLabel("Loading...");
     private final JButton changePriceButton = new JButton("Change price...");
     private final JButton availabilityButton = new JButton("Mark sold out");
+    private final JButton deleteButton = new JButton("Delete dish");
 
     public MenuPanel(RestaurantService service) {
         super(new BorderLayout(0, 10));
@@ -59,11 +60,13 @@ public final class MenuPanel extends JPanel {
         addButton.addActionListener(event -> addDish());
         changePriceButton.addActionListener(event -> changePrice());
         availabilityButton.addActionListener(event -> toggleAvailability());
+        deleteButton.addActionListener(event -> deleteDish());
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(event -> reload());
         buttons.add(addButton);
         buttons.add(changePriceButton);
         buttons.add(availabilityButton);
+        buttons.add(deleteButton);
         buttons.add(refreshButton);
         bar.add(buttons, BorderLayout.EAST);
         return bar;
@@ -157,8 +160,30 @@ public final class MenuPanel extends JPanel {
         }, this::showMenu);
     }
 
-    private MenuItem selectedDish() {
-        int row = table.getSelectedRow();
+    /**
+     * Deletes the selected dish after a confirmation. A dish that already appears on an order is
+     * refused by the service, and the reason is shown in the usual error dialog.
+     */
+    private void deleteDish() {
+        MenuItem selected = selectedDish();
+        if (selected == null) {
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Delete \"" + selected.name() + "\" from the menu?\n\n"
+                        + "A dish that already appears on an order cannot be deleted; mark it sold out instead.",
+                "Delete dish", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.OK_OPTION) {
+            return;
+        }
+        int id = selected.id();
+        SwingTasks.run(this, () -> {
+            service.deleteDish(id);
+            return service.menu();
+        }, this::showMenu);
+    }
+
+    private MenuItem selectedDish() {        int row = table.getSelectedRow();
         return row < 0 ? null : model.dishAt(row);
     }
 
@@ -176,6 +201,7 @@ public final class MenuPanel extends JPanel {
         boolean hasSelection = selected != null;
         changePriceButton.setEnabled(hasSelection);
         availabilityButton.setEnabled(hasSelection);
+        deleteButton.setEnabled(hasSelection);
         availabilityButton.setText(hasSelection && !selected.available() ? "Mark available" : "Mark sold out");
     }
 

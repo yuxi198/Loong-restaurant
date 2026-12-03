@@ -59,6 +59,13 @@ public class InMemoryMenuDao implements MenuDao {
         return dishes.keySet().stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
     }
 
+    @Override
+    public void delete(int id) throws IOException {
+        if (dishes.remove(id) == null) {
+            throw new IOException("Dish " + id + " does not exist, so it was not deleted.");
+        }
+    }
+
     private void replace(int id, UnaryOperator<MenuItem> change) throws IOException {
         MenuItem current = dishes.get(id);
         if (current == null) {

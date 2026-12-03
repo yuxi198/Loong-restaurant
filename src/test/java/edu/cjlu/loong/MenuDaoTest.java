@@ -174,4 +174,16 @@ public class MenuDaoTest {
 
         assertEquals("a failed update must not invent a row", 6, menu.findAll().size());
     }
+
+    @Test
+    public void deletingADishRemovesItFromTheMenu() throws Exception {
+        menu.seedIfEmpty(SampleMenu.dishes());
+
+        menu.delete(6);
+
+        assertEquals("the menu shrinks by exactly one row", 5, menu.findAll().size());
+        assertFalse("the deleted dish must be gone", menu.findById(6).isPresent());
+        assertThrows("deleting the same dish twice must report a failure",
+                IOException.class, () -> menu.delete(6));
+    }
 }

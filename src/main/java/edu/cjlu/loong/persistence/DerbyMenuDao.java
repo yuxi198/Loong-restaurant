@@ -34,6 +34,7 @@ public final class DerbyMenuDao implements MenuDao {
             "UPDATE MENU_ITEM SET AVAILABLE = ? WHERE ITEM_ID = ?";
     private static final String MAX_ID = "SELECT MAX(ITEM_ID) FROM MENU_ITEM";
     private static final String COUNT = "SELECT COUNT(*) FROM MENU_ITEM";
+    private static final String DELETE = "DELETE FROM MENU_ITEM WHERE ITEM_ID = ?";
 
     private final Connection connection;
 
@@ -104,8 +105,25 @@ public final class DerbyMenuDao implements MenuDao {
     }
 
     @Override
-    public int nextId() throws IOException {
-        try (PreparedStatement statement = connection.prepareStatement(MAX_ID);
+    public void delete(int id) throws IOException {
+        try (PreparedStatement statement = connection.prepareStatement(DELETE)) {
+            statement.setInt(1, id);
+            if (statement.executeUpdate() == 0) {
+                throw new IOException("Dish " + id + " does not exist, so it was not deleted.");
+            }
+        } catch (SQLException e) {
+            // 23503 is a referential integrity violation: ORDER_LINE still points at this dish, and
+            // removing it would break the bill that quotes the dish name and price.
+            if ("23503".equals(e.getSQLState())) {
+                throw new IOException("Dish " + id + " appears on an existing order and cannot be deleted."
+                        + " Mark it sold out instead, so old bills stay intact.", e);
+            }
+            throw new IOException("Cannot delete dish " + id + ".", e);
+        }
+    }
+
+    @Override
+    public int nextId() throws IOException {        try (PreparedStatement statement = connection.prepareStatement(MAX_ID);
              ResultSet rows = statement.executeQuery()) {
             return rows.next() ? rows.getInt(1) + 1 : 1;
         } catch (SQLException e) {

@@ -31,6 +31,12 @@ public interface MenuDao {
     /** Marks a dish as available or sold out. */
     void updateAvailability(int id, boolean available) throws IOException;
 
+    /**
+     * Removes a dish. Implementations reject the removal when an order still refers to the dish,
+     * because deleting it would break a stored bill.
+     */
+    void delete(int id) throws IOException;
+
     /** Next free dish ID, so the caller does not have to read the whole menu. */
     int nextId() throws IOException;
 }
