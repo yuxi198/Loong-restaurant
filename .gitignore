@@ -2,3 +2,8 @@ target/
 data/
 .idea/
 *.iml
+
+# Derby runtime artefacts: the database directory holds db.lck while it is open,
+# and the engine writes its log to the working directory unless told otherwise.
+derby.log
+*.lck
