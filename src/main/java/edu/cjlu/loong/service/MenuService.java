@@ -1,27 +1,66 @@
 package edu.cjlu.loong.service;
-import edu.cjlu.loong.model.*;
+
+import edu.cjlu.loong.model.MenuItem;
+import edu.cjlu.loong.persistence.MenuDao;
+
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.util.*;
-/** Menu administration only; order price snapshots are never rewritten. */
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Menu administration only; order price snapshots are never rewritten.
+ *
+ * <p>All storage goes through {@link MenuDao}, so the same rules apply whether the menu lives in
+ * the properties file (console/tests) or in the embedded Derby database (application).
+ */
 public final class MenuService implements MenuAdministration {
-    private final StateStore store;
-    public MenuService(StateStore store) { this.store = Objects.requireNonNull(store); }
-    public List<MenuItem> menu() { return store.snapshot().menu(); }
-    private List<Order> orders() { return store.snapshot().orders(); }
-    private MenuItem dish(int id) { return menu().stream().filter(m -> m.id() == id).findFirst().orElseThrow(() -> new IllegalArgumentException("Dish not found: " + id)); }
-    private void commit(RestaurantState candidate) throws IOException { store.update(ignored -> candidate); }
-    public void addDish(String name, String category, BigDecimal price) throws IOException {
-        int id = menu().stream().mapToInt(MenuItem::id).max().orElse(0) + 1;
-        var copy = new ArrayList<>(menu()); copy.add(new MenuItem(id, name, category, price, true));
-        commit(new RestaurantState(copy, orders(), store.snapshot().nextOrderId()));
+
+    private final MenuDao menu;
+
+    public MenuService(MenuDao menu) {
+        this.menu = Objects.requireNonNull(menu, "menu");
     }
+
+    /** Keeps the previous snapshot-backed construction for the console UI and the existing tests. */
+    public MenuService(StateStore store) {
+        this(new StateStoreMenuDao(store));
+    }
+
+    @Override
+    public List<MenuItem> menu() {
+        try {
+            return menu.findAll();
+        } catch (IOException e) {
+            // MenuCatalog is a read-only port used by the UI; a storage failure is not a business
+            // result, so it is reported as unchecked and handled by the caller's error dialog.
+            throw new UncheckedIOException("Cannot read the menu.", e);
+        }
+    }
+
+    @Override
+    public void addDish(String name, String category, BigDecimal price) throws IOException {
+        MenuItem dish = new MenuItem(menu.nextId(), name, category, price, true);
+        menu.insert(dish);
+    }
+
+    @Override
     public void changePrice(int id, BigDecimal price) throws IOException {
         MenuItem updated = dish(id).withPrice(price);
-        commit(new RestaurantState(menu().stream().map(m -> m.id() == id ? updated : m).toList(), orders(), store.snapshot().nextOrderId()));
+        menu.updatePrice(id, updated.price());
     }
+
+    @Override
     public void setAvailability(int id, boolean available) throws IOException {
         MenuItem updated = dish(id).withAvailability(available);
-        commit(new RestaurantState(menu().stream().map(m -> m.id() == id ? updated : m).toList(), orders(), store.snapshot().nextOrderId()));
+        menu.updateAvailability(id, updated.available());
+    }
+
+    private MenuItem dish(int id) {
+        return menu().stream()
+                .filter(item -> item.id() == id)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Dish not found: " + id));
     }
 }

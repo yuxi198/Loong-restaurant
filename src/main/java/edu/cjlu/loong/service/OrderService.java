@@ -8,11 +8,18 @@ import java.util.stream.IntStream;
 /** One cohesive order lifecycle shared by waiter and kitchen clients through separate ports. */
 public final class OrderService implements WaiterOperations, KitchenOperations {
     private final StateStore store;
+    private final MenuCatalog menuCatalog;
     private final Clock clock;
-    public OrderService(StateStore store, Clock clock) {
-        this.store = Objects.requireNonNull(store); this.clock = Objects.requireNonNull(clock);
+    public OrderService(StateStore store, MenuCatalog menuCatalog, Clock clock) {
+        this.store = Objects.requireNonNull(store);
+        this.menuCatalog = Objects.requireNonNull(menuCatalog);
+        this.clock = Objects.requireNonNull(clock);
     }
-    private List<MenuItem> menu() { return store.snapshot().menu(); }
+    /** Snapshot-backed construction kept for the console UI and the existing tests. */
+    public OrderService(StateStore store, Clock clock) {
+        this(store, () -> store.snapshot().menu(), clock);
+    }
+    private List<MenuItem> menu() { return menuCatalog.menu(); }
     public List<Order> orders() { return store.snapshot().orders(); }
     public Order order(int id) { return orders().stream().filter(o -> o.id() == id).findFirst().orElseThrow(() -> new IllegalArgumentException("Order not found: " + id)); }
     private MenuItem dish(int id) { return menu().stream().filter(m -> m.id() == id).findFirst().orElseThrow(() -> new IllegalArgumentException("Dish not found: " + id)); }
