@@ -26,6 +26,8 @@ public final class MainFrame extends JFrame {
 
     private static final String MENU = "Menu";
     private static final String ORDERING = "Ordering";
+    private static final String KITCHEN = "Kitchen";
+    private static final String HISTORY = "History";
 
     private final CardLayout cards = new CardLayout();
     private final JPanel cardsPanel = new JPanel(cards);
@@ -37,6 +39,8 @@ public final class MainFrame extends JFrame {
 
         cardsPanel.add(new MenuPanel(service), MENU);
         cardsPanel.add(new OrderPanel(service), ORDERING);
+        cardsPanel.add(new KitchenPanel(service), KITCHEN);
+        cardsPanel.add(new HistoryPanel(service), HISTORY);
 
         add(toolbar(), BorderLayout.NORTH);
         add(cardsPanel, BorderLayout.CENTER);
@@ -69,7 +73,7 @@ public final class MainFrame extends JFrame {
         bar.addSeparator(new Dimension(24, 0));
 
         ButtonGroup group = new ButtonGroup();
-        for (String name : new String[]{MENU, ORDERING}) {
+        for (String name : new String[]{MENU, ORDERING, KITCHEN, HISTORY}) {
             JToggleButton button = new JToggleButton(name);
             button.addActionListener(event -> showCard(name));
             group.add(button);
