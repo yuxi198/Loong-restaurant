@@ -26,7 +26,7 @@ import java.util.stream.IntStream;
  * so a storage failure surfaces as {@link UncheckedIOException} for the caller's error dialog;
  * the write methods report {@link IOException} directly.
  */
-public final class OrderService implements WaiterOperations, KitchenOperations, OrderEvents {
+public final class OrderService implements WaiterOperations, KitchenOperations, OrderEvents, OrderHistory {
 
     private final OrderDao orderDao;
     private final MenuCatalog menuCatalog;
@@ -152,6 +152,12 @@ public final class OrderService implements WaiterOperations, KitchenOperations, 
     public List<Order> kitchenQueue() {
         return read("Cannot read the kitchen queue.",
                 () -> orderDao.findByStatuses(List.of(OrderStatus.PENDING, OrderStatus.PREPARING)));
+    }
+
+    @Override
+    public List<Order> paidOrders(Integer tableNumber, LocalDateTime from, LocalDateTime to) {
+        return read("Cannot read the paid orders.",
+                () -> orderDao.findPaid(tableNumber, from, to));
     }
 
     // ------------------------------------------------------------------ internals

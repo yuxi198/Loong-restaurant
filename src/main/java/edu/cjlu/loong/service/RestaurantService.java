@@ -39,6 +39,9 @@ public final class RestaurantService {
     /** Registration port for screens that must refresh when an order changes, instead of polling. */
     public OrderEvents orderEvents() { return orderService; }
 
+    /** Read-only reporting port for the settled bills. */
+    public OrderHistory history() { return orderService; }
+
     public List<MenuItem> menu() { return menuService.menu(); }
 
     public List<Order> orders() { return orderService.orders(); }
