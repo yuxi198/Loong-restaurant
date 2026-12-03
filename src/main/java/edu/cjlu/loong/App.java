@@ -7,6 +7,7 @@ import edu.cjlu.loong.persistence.DerbyOrderDao;
 import edu.cjlu.loong.service.RestaurantService;
 import edu.cjlu.loong.ui.*;
 import edu.cjlu.loong.ui.swing.MainFrame;
+import edu.cjlu.loong.ui.swing.UiLanguage;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -65,6 +66,8 @@ public final class App {
     }
 
     private static void launchGui() {
+        // Dialog buttons follow the JVM locale; force English so they match the interface text.
+        UiLanguage.useEnglish();
         try {
             UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
         } catch (Exception ignored) {
