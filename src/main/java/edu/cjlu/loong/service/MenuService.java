@@ -12,8 +12,7 @@ import java.util.Objects;
 /**
  * Menu administration only; order price snapshots are never rewritten.
  *
- * <p>All storage goes through {@link MenuDao}, so the same rules apply whether the menu lives in
- * the properties file (console/tests) or in the embedded Derby database (application).
+ * <p>All storage goes through {@link MenuDao}, so the same rules apply whatever the storage is.
  */
 public final class MenuService implements MenuAdministration {
 
@@ -21,11 +20,6 @@ public final class MenuService implements MenuAdministration {
 
     public MenuService(MenuDao menu) {
         this.menu = Objects.requireNonNull(menu, "menu");
-    }
-
-    /** Keeps the previous snapshot-backed construction for the console UI and the existing tests. */
-    public MenuService(StateStore store) {
-        this(new StateStoreMenuDao(store));
     }
 
     @Override

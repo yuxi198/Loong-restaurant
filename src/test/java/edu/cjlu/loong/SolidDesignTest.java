@@ -1,7 +1,8 @@
 package edu.cjlu.loong;
 
+import edu.cjlu.loong.fake.InMemoryMenuDao;
+import edu.cjlu.loong.fake.InMemoryOrderDao;
 import edu.cjlu.loong.model.*;
-import edu.cjlu.loong.persistence.RestaurantRepository;
 import edu.cjlu.loong.service.*;
 import edu.cjlu.loong.ui.*;
 import java.io.*;
@@ -11,44 +12,61 @@ import java.util.*;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
+/**
+ * Design checks: the services talk to ports, not to concrete storage, and one client cannot reach
+ * another client's operations.
+ */
 public class SolidDesignTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-13T10:00:00Z"), ZoneOffset.UTC);
-    private static final class SwitchableRepository implements RestaurantRepository {
-        RestaurantState state = RestaurantState.initial();
-        boolean fail;
-        public RestaurantState load() { return state; }
-        public void save(RestaurantState candidate) throws IOException {
-            if (fail) throw new IOException("simulated unavailable storage");
-            state = candidate;
-        }
-    }
-    @Test public void separateServicesSeeOneCommittedStateAndRetainHistoricalPrices() throws Exception {
-        var repository = new SwitchableRepository();
-        StateStore store = new RepositoryStateStore(repository);
-        MenuAdministration menu = new MenuService(store);
-        WaiterOperations waiter = new OrderService(store, CLOCK);
+
+    @Test public void separateServicesSeeTheSameStoresAndRetainHistoricalPrices() throws Exception {
+        var menuDao = new InMemoryMenuDao(SampleMenu.dishes());
+        var orderDao = new InMemoryOrderDao();
+        MenuService menu = new MenuService(menuDao);
+        WaiterOperations waiter = new OrderService(orderDao, menu, CLOCK);
         menu.addDish("Soup", "Side", new BigDecimal("12.00"));
-        int id = waiter.createOrder(1).id(); waiter.addItem(id, 7, 2, "");
-        menu.changePrice(7, new BigDecimal("15.00")); waiter.addItem(id, 7, 1, "");
+        int id = waiter.createOrder(1).id();
+        waiter.addItem(id, 7, 2, "");
+        menu.changePrice(7, new BigDecimal("15.00"));
+        waiter.addItem(id, 7, 1, "");
         assertEquals(new BigDecimal("39.00"), waiter.order(id).total());
         assertEquals(new BigDecimal("15.00"), menu.menu().get(6).price());
-        assertEquals(store.snapshot(), repository.load());
         assertFalse(waiter.freeTables().contains(1));
     }
-    @Test public void failedMenuAndOrderSavesDoNotPublishOrConsumeIdsThenRecover() throws Exception {
-        var repository = new SwitchableRepository();
-        StateStore store = new RepositoryStateStore(repository);
-        MenuAdministration menu = new MenuService(store);
-        WaiterOperations waiter = new OrderService(store, CLOCK);
-        RestaurantState initial = store.snapshot(); repository.fail = true;
+
+    @Test public void failedWritesLeaveTheStoresUntouchedThenRecover() throws Exception {
+        boolean[] fail = { false };
+        var menuDao = new InMemoryMenuDao(SampleMenu.dishes()) {
+            @Override public void insert(MenuItem item) throws IOException {
+                if (fail[0]) throw new IOException("simulated unavailable storage");
+                super.insert(item);
+            }
+        };
+        var orderDao = new InMemoryOrderDao() {
+            @Override public void insert(Order order) throws IOException {
+                if (fail[0]) throw new IOException("simulated unavailable storage");
+                super.insert(order);
+            }
+        };
+        MenuService menu = new MenuService(menuDao);
+        OrderService waiter = new OrderService(orderDao, menu, CLOCK);
+
+        fail[0] = true;
         assertThrows(IOException.class, () -> menu.addDish("Soup", "Side", BigDecimal.TEN));
         assertThrows(IOException.class, () -> waiter.createOrder(1));
-        assertSame(initial, store.snapshot()); assertEquals(initial, repository.load());
-        repository.fail = false;
+        assertEquals("a failed menu write must not add a dish", 6, menu.menu().size());
+        assertTrue("a failed order write must not store an order", waiter.orders().isEmpty());
+
+        fail[0] = false;
         menu.addDish("Soup", "Side", BigDecimal.TEN);
-        assertEquals(7, menu.menu().get(6).id()); assertEquals(1, waiter.createOrder(1).id());
-        assertEquals(store.snapshot(), repository.load());
+        assertEquals(7, menu.menu().get(6).id());
+        // The database sequence hands out the next number before the insert runs, so a failed
+        // attempt consumes one order number. Gaps in order ids are acceptable; the previous
+        // snapshot design happened to avoid them, and that guarantee is gone with it.
+        assertEquals(2, waiter.createOrder(1).id());
+        assertEquals("the order must now be readable", OrderStatus.DRAFT, waiter.order(2).status());
     }
+
     @Test public void registeredWorkspaceRunsAndStaysAfterFailureWithoutRouterChanges() {
         StringWriter output = new StringWriter();
         var session = new ConsoleSession(new StringReader("1\n0\n"), output);
@@ -71,6 +89,7 @@ public class SolidDesignTest {
         assertTrue(output.toString().contains("Save failed; change was not applied"));
         assertTrue(output.toString().contains("Goodbye"));
     }
+
     @Test public void kitchenCanRunWithOnlyItsOwnPort() throws Exception {
         Order pending = Order.draft(7, 1, LocalDateTime.now(CLOCK))
             .add(new OrderItem(1, "Chicken", BigDecimal.TEN, 1, ""))
@@ -86,8 +105,10 @@ public class SolidDesignTest {
         assertTrue(new KitchenWorkspace(kitchen, session).show());
         assertEquals(7, started[0]); assertTrue(output.toString().contains("Selectable order IDs: [7]"));
     }
+
     @Test public void waiterNeedsOnlyReadAccessToMenu() throws Exception {
-        var service = new RestaurantService(new SwitchableRepository(), CLOCK);
+        var service = new RestaurantService(new InMemoryMenuDao(SampleMenu.dishes()),
+            new InMemoryOrderDao(), CLOCK);
         int id = service.createOrder(1).id();
         MenuCatalog readOnly = () -> service.menu();
         StringWriter output = new StringWriter();

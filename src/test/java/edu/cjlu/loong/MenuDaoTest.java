@@ -1,10 +1,10 @@
 package edu.cjlu.loong;
 
 import edu.cjlu.loong.model.MenuItem;
-import edu.cjlu.loong.model.RestaurantState;
+import edu.cjlu.loong.model.SampleMenu;
 import edu.cjlu.loong.persistence.Database;
 import edu.cjlu.loong.persistence.DerbyMenuDao;
-import edu.cjlu.loong.persistence.PropertiesRestaurantRepository;
+import edu.cjlu.loong.persistence.DerbyOrderDao;
 import edu.cjlu.loong.service.RestaurantService;
 import org.junit.After;
 import org.junit.Before;
@@ -54,10 +54,10 @@ public class MenuDaoTest {
 
     @Test
     public void seedingFillsAnEmptyMenuAndIsNotRepeated() throws Exception {
-        menu.seedIfEmpty(RestaurantState.initial().menu());
+        menu.seedIfEmpty(SampleMenu.dishes());
         assertEquals("the sample menu has six dishes", 6, menu.findAll().size());
 
-        menu.seedIfEmpty(RestaurantState.initial().menu());
+        menu.seedIfEmpty(SampleMenu.dishes());
 
         assertEquals("a second launch must not duplicate the sample menu", 6, menu.findAll().size());
     }
@@ -78,7 +78,7 @@ public class MenuDaoTest {
 
     @Test
     public void changingOnePriceDoesNotTouchTheOtherRows() throws Exception {
-        menu.seedIfEmpty(RestaurantState.initial().menu());
+        menu.seedIfEmpty(SampleMenu.dishes());
 
         menu.updatePrice(2, new BigDecimal("21.50"));
 
@@ -101,7 +101,7 @@ public class MenuDaoTest {
 
     @Test
     public void nextIdFollowsTheHighestStoredId() throws Exception {
-        menu.seedIfEmpty(RestaurantState.initial().menu());
+        menu.seedIfEmpty(SampleMenu.dishes());
         assertEquals("the sample menu ends at ID 6", 7, menu.nextId());
 
         menu.insert(new MenuItem(9, "Seasonal Soup", "Side", new BigDecimal("12.00"), false));
@@ -111,7 +111,7 @@ public class MenuDaoTest {
 
     @Test
     public void dishesSurviveClosingAndReopeningTheDatabase() throws Exception {
-        menu.seedIfEmpty(RestaurantState.initial().menu());
+        menu.seedIfEmpty(SampleMenu.dishes());
         menu.updatePrice(4, new BigDecimal("4.00"));
 
         database.close();
@@ -124,15 +124,13 @@ public class MenuDaoTest {
     }
 
     /**
-     * End-to-end check of the wiring: the service writes the menu to the database and keeps the
-     * order snapshot in step, so a later order can still reference the dish that was just added.
+     * End-to-end check of the wiring: a dish added through the service is stored in the database
+     * and can be ordered straight away.
      */
     @Test
-    public void serviceSavesNewDishToTheDatabaseAndKeepsTheOrderSnapshotConsistent() throws Exception {
-        menu.seedIfEmpty(RestaurantState.initial().menu());
-        Path snapshot = directory.resolve("restaurant.properties");
-        RestaurantService service =
-                new RestaurantService(new PropertiesRestaurantRepository(snapshot), menu, CLOCK);
+    public void serviceSavesNewDishToTheDatabaseAndMakesItOrderable() throws Exception {
+        menu.seedIfEmpty(SampleMenu.dishes());
+        RestaurantService service = new RestaurantService(menu, new DerbyOrderDao(database.connection()), CLOCK);
 
         service.addDish("Mapo Tofu", "Main", new BigDecimal("24.00"));
 
@@ -140,11 +138,11 @@ public class MenuDaoTest {
         assertEquals("Mapo Tofu", service.menu().get(6).name());
 
         RestaurantService restored = new RestaurantService(
-                new PropertiesRestaurantRepository(snapshot), new DerbyMenuDao(database.connection()), CLOCK);
+                new DerbyMenuDao(database.connection()), new DerbyOrderDao(database.connection()), CLOCK);
         List<MenuItem> restoredMenu = restored.menu();
         assertEquals("the dish survives a restart", 7, restoredMenu.size());
         assertEquals("Mapo Tofu", restoredMenu.get(6).name());
-        // The dish is now orderable: an order line may reference ID 7 without breaking the snapshot rules.
+
         int orderId = restored.createOrder(1).id();
         restored.addItem(orderId, 7, 1, "");
         assertEquals(0, new BigDecimal("24.00").compareTo(restored.order(orderId).total()));
