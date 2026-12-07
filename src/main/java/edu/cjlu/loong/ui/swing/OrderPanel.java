@@ -4,6 +4,7 @@ import edu.cjlu.loong.model.MenuItem;
 import edu.cjlu.loong.model.Order;
 import edu.cjlu.loong.model.OrderItem;
 import edu.cjlu.loong.model.OrderStatus;
+import edu.cjlu.loong.service.OrderListener;
 import edu.cjlu.loong.service.RestaurantService;
 
 import javax.swing.*;
@@ -20,7 +21,7 @@ import java.util.Locale;
  * {@link OrderActions} allows for the current status, and shows whatever message the service
  * raises, so an illegal move is impossible to trigger and easy to understand when it happens.
  */
-public final class OrderPanel extends JPanel {
+public final class OrderPanel extends JPanel implements OrderListener {
 
     private final RestaurantService service;
 
@@ -60,7 +61,18 @@ public final class OrderPanel extends JPanel {
         add(tablesPane(), BorderLayout.WEST);
         add(detailPane(), BorderLayout.CENTER);
         wireActions();
+        service.orderEvents().addListener(this);
         reload();
+    }
+
+    /**
+     * Called when an order changes, including one advanced from the kitchen. Without this the waiter
+     * screen kept the status it loaded last, so an order the kitchen had marked ready still looked
+     * pending and its serve button stayed disabled.
+     */
+    @Override
+    public void orderChanged(int orderId) {
+        SwingUtilities.invokeLater(this::reload);
     }
 
     // ------------------------------------------------------------------ layout
